@@ -3,11 +3,11 @@ import EmptyState from '../components/EmptyState';
 import { usePools } from '../context/PoolContext';
 import { api } from '../lib/api';
 import type { Reading } from '../lib/types';
+import { getPhColor } from '../lib/phColor';
 
 type Filter = 'all' | 'ok' | 'warn' | 'danger';
 
 const statusLabel: Record<string, string> = { ok: 'Ideal', warn: 'Atenção', danger: 'Crítico' };
-const statusColor: Record<string, string> = { ok: 'var(--accent)', warn: '#f59e0b', danger: '#ef4444' };
 
 export default function Historico() {
   const { selectedPool } = usePools();
@@ -97,7 +97,7 @@ export default function Historico() {
             </thead>
             <tbody>
               {filtered.map((r, i) => {
-                const color = statusColor[r.status];
+                const color = getPhColor(r.ph);
                 const d = new Date(r.recordedAt);
                 return (
                   <tr key={i} style={{ borderBottom: '1px solid rgba(6,182,212,0.04)', background: i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.01)' }}>

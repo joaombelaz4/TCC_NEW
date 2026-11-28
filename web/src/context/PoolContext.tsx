@@ -64,8 +64,11 @@ export function PoolProvider({ children }: { children: ReactNode }) {
 
   async function deletePool(id: number) {
     await api.delete(`/pools/${id}`);
-    setPools(prev => prev.filter(pool => pool.id !== id));
-    setSelectedPoolId(prev => (prev === id ? null : prev));
+    setPools(prev => {
+      const remaining = prev.filter(pool => pool.id !== id);
+      setSelectedPoolId(current => current === id ? remaining[0]?.id ?? null : current);
+      return remaining;
+    });
   }
 
   async function addPhReading(poolId: number, ph: number) {

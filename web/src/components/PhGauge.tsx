@@ -1,3 +1,5 @@
+import { getPhColor } from "../lib/phColor";
+
 type PhStatus = "normal" | "high" | "low" | "loading" | "error" | "empty";
 
 function getPhStatus(ph: number): PhStatus {
@@ -23,7 +25,10 @@ interface Props {
 
 export default function PhGauge({ ph, state }: Props) {
   const status: PhStatus = state ?? (ph != null ? getPhStatus(ph) : "empty");
-  const cfg = statusConfig[status];
+  const phColor = ph != null ? getPhColor(ph) : undefined;
+  const cfg = phColor
+    ? { ...statusConfig[status], color: phColor, bg: `${phColor}18`, ring: `${phColor}55` }
+    : statusConfig[status];
   const displayPh = ph != null ? ph.toFixed(2) : "--";
 
   // Arc parameters
@@ -53,27 +58,28 @@ export default function PhGauge({ ph, state }: Props) {
     return `M ${start.x} ${start.y} A ${r} ${r} 0 ${large} 1 ${end.x} ${end.y}`;
   }
 
-  // Zones: low 6.0-7.2, ideal 7.2-7.6, high 7.6-9.0
-  const lowEnd = startAngle + ((7.2 - minPh) / (maxPh - minPh)) * totalAngle;
-  const idealEnd = startAngle + ((7.6 - minPh) / (maxPh - minPh)) * totalAngle;
-
   const indicatorPos = ph != null ? polarToCartesian(phAngle) : null;
 
   return (
     <div className="flex flex-col items-center">
       <div className="relative" style={{ width: size, height: size }}>
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+          <defs>
+            <linearGradient id="ph-rainbow" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#ef4444" />
+              <stop offset="18%" stopColor="#f97316" />
+              <stop offset="36%" stopColor="#eab308" />
+              <stop offset="54%" stopColor="#22c55e" />
+              <stop offset="72%" stopColor="#06b6d4" />
+              <stop offset="88%" stopColor="#3b82f6" />
+              <stop offset="100%" stopColor="#8b5cf6" />
+            </linearGradient>
+          </defs>
           {/* Track */}
           <path d={arcPath(startAngle, startAngle + totalAngle)} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="10" strokeLinecap="round"/>
 
-          {/* Low zone */}
-          <path d={arcPath(startAngle, lowEnd)} fill="none" stroke="rgba(239,68,68,0.35)" strokeWidth="10" strokeLinecap="round"/>
-
-          {/* Ideal zone */}
-          <path d={arcPath(lowEnd, idealEnd)} fill="none" stroke="rgba(34,211,238,0.5)" strokeWidth="10" strokeLinecap="round"/>
-
-          {/* High zone */}
-          <path d={arcPath(idealEnd, startAngle + totalAngle)} fill="none" stroke="rgba(245,158,11,0.35)" strokeWidth="10" strokeLinecap="round"/>
+          {/* Continuous pH spectrum */}
+          <path d={arcPath(startAngle, startAngle + totalAngle)} fill="none" stroke="url(#ph-rainbow)" strokeWidth="10" strokeLinecap="round" opacity="0.85"/>
 
           {/* Indicator dot */}
           {indicatorPos && state !== "loading" && state !== "error" && (

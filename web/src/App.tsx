@@ -60,7 +60,7 @@ function ThemeToggle() {
 
 function AppShell() {
   const { user, logout } = useAuth();
-  const { pools, selectedPoolId, selectedPool, selectPool, deletePool } = usePools();
+  const { pools, selectedPool, deletePool } = usePools();
   const [page, setPage] = useState<Page>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [newPoolOpen, setNewPoolOpen] = useState(false);
@@ -152,18 +152,6 @@ function AppShell() {
             <ThemeToggle />
             {pools.length > 0 && (
               <>
-                <label className="flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--muted-foreground)' }}>
-                  Piscina:
-                  <select
-                    value={selectedPoolId ?? ''}
-                    onChange={e => selectPool(Number(e.target.value))}
-                    aria-label="Escolher piscina"
-                    className="text-sm px-3 py-2 rounded-lg outline-none"
-                    style={{ background: 'var(--muted)', border: '1px solid var(--border)', color: 'var(--foreground)' }}
-                  >
-                    {pools.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
-                </label>
                 <button
                   onClick={() => setEditPoolOpen(true)}
                   disabled={!selectedPool}
@@ -189,13 +177,15 @@ function AppShell() {
                 </button>
               </>
             )}
-            <button
-              onClick={() => setNewPoolOpen(true)}
-              className="text-sm px-4 py-2 rounded-lg font-medium"
-              style={{ background: 'rgba(34,211,238,0.08)', border: '1px solid rgba(34,211,238,0.2)', color: 'var(--accent)' }}
-            >
-              + Nova piscina
-            </button>
+            {pools.length === 0 && (
+              <button
+                onClick={() => setNewPoolOpen(true)}
+                className="text-sm px-4 py-2 rounded-lg font-medium"
+                style={{ background: 'rgba(34,211,238,0.08)', border: '1px solid rgba(34,211,238,0.2)', color: 'var(--accent)' }}
+              >
+                + Cadastrar piscina
+              </button>
+            )}
           </div>
         </header>
 
