@@ -1,18 +1,18 @@
 # MOpH
 
-Aplicação web para cadastrar piscinas, acompanhar o pH atual e consultar o histórico de medições. O pH pode ser registrado manualmente ou lido de um ESP32 pela porta serial do navegador.
+Aplicação web para cadastrar piscinas, acompanhar o pH atual e consultar o histórico de medições. O pH pode ser registrado manualmente ou enviado por um ESP32 conectado à rede Wi-Fi.
 
 ## Tecnologias
 
 - Backend: Node.js, Express e MySQL
 - Frontend: React, TypeScript, Vite e Recharts
-- Comunicação com o ESP32: Web Serial API, via USB
+- Comunicação com o ESP32: API HTTP sobre HTTPS e Wi-Fi
 
 ## Requisitos
 
 - Node.js 20.19 ou superior e npm
 - Docker com acesso ao daemon
-- Chrome ou Edge para conectar o ESP32 pelo navegador
+- ESP32 conectado à internet para enviar leituras ao servidor
 
 Execute os comandos abaixo na raiz do projeto.
 
@@ -95,16 +95,17 @@ Abra http://localhost:5173. O Vite encaminha as chamadas da API ao backend em `l
 
 Crie uma conta no formulário de cadastro e registre uma piscina. O banco não inclui usuário de demonstração.
 
-## Conectar o ESP32
+## Receber leituras do ESP32 pela API
 
-1. Abra o app no Chrome ou Edge e entre na sua conta.
-2. Selecione a piscina que receberá as medições e abra o Dashboard.
-3. Feche o Monitor Serial do Arduino IDE, pois ele e o navegador não podem usar a mesma porta ao mesmo tempo.
-4. Clique em **Conectar ESP32** e selecione a porta USB da placa. A velocidade deve ser 115200 baud.
+Para um ESP32 vinculado a uma única piscina, o backend aceita leituras em `POST /api/device/readings/ph`.
 
-O painel exibe as linhas `pH Value: ...` em tempo real e salva uma leitura na piscina selecionada a cada 30 segundos. A leitura é autenticada pelo backend. Como o sensor conectado mede apenas pH, o cloro fica vazio no histórico (`--`), sem valor inventado.
+1. Obtenha o ID da piscina no banco com `SELECT id, name FROM pools;`.
+2. Gere uma chave aleatória no seu terminal com `openssl rand -hex 32`. Não compartilhe essa chave nem a coloque no repositório.
+3. Em GitHub → **Settings** → **Codespaces** → **Secrets**, crie os secrets `ESP32_DEVICE_KEY` (a chave gerada) e `ESP32_POOL_ID` (o ID numérico da piscina). Autorize o repositório atual a usar esses secrets e reinicie o Codespace para carregar os valores.
+4. Reinicie o backend. A rota exige a chave no header `X-Device-Key` e recebe um JSON como `{"ph":7.35}`.
+5. No firmware, use a URL encaminhada da porta do backend seguida por `/api/device/readings/ph`. A porta precisa estar acessível publicamente para a placa e a conexão deve usar HTTPS com verificação de certificado.
 
-O navegador precisa oferecer Web Serial e ter acesso à porta USB. A API Web Serial funciona em contexto seguro, como `localhost` ou HTTPS.
+Essa rota registra as leituras no mesmo histórico usado pelo site. O Dashboard consulta o servidor a cada 30 segundos para atualizar o painel; o cabo USB ainda é necessário para gravar um novo firmware, mas não para transmitir medições depois do upload.
 
 ## Firmware Arduino
 

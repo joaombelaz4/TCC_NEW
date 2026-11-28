@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../lib/api';
 import type { Pool } from '../lib/types';
 import { useAuth } from './AuthContext';
@@ -23,6 +23,7 @@ export function PoolProvider({ children }: { children: ReactNode }) {
   const [pools, setPools] = useState<Pool[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedPoolId, setSelectedPoolId] = useState<number | null>(null);
+  const hasLoadedRef = useRef(false);
 
   const refresh = useCallback(async () => {
     if (!user) {
@@ -30,7 +31,7 @@ export function PoolProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!hasLoadedRef.current) setLoading(true);
     try {
       const data = await api.get<Pool[]>('/pools');
       setPools(data);
@@ -40,6 +41,7 @@ export function PoolProvider({ children }: { children: ReactNode }) {
       });
     } finally {
       setLoading(false);
+      hasLoadedRef.current = true;
     }
   }, [user]);
 

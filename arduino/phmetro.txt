@@ -4,11 +4,18 @@
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 
+#include <WiFiClientSecure.h>
+#include "secrets.h"
+#include <time.h>
+
 // --- CONFIGURAÇÕES DE REDE ---
-const char* ssid = "Lab_Esp32";
-const char* password = "";
+const char* ssid = "ROFIMOSE";
+const char* password = "2b2p9y8q";
 const String googleScriptURL = "https://script.google.com/macros/s/AKfycbxD026GRuwsrpp4ZtVupe28RtveiGlBh_EIm5JTVj0ZVDQr7-PpcuFOE49jmAYInrWP/exec";
 const String boardID = "ESP32_pH_01"; // Identificação única da sua placa
+
+const char* apiURL = "https://congenial-rotary-phone-r46jgr9p79953594v-3000.app.github.dev/api/device/readings/ph";
+bool enviarLeituraAPI(float ph);
 
 // --- CONFIGURAÇÃO DO LCD (I2C) ---
 LiquidCrystal_I2C lcd(0x27, 16, 2);
@@ -26,6 +33,8 @@ const long intervaloEnvio = 5000;
 
 void setup() {
   Serial.begin(115200);
+  Serial.print("Comprimento da chave carregada: ");
+  Serial.println(strlen("cde1a5c3f2a619d0978f28ef72598f5ee6d16b79a48dfa4d5a783ddb708ed773"));
   
   // Inicializa LCD
   Wire.begin();
@@ -42,6 +51,11 @@ void setup() {
   }
   
   Serial.println("\nWi-Fi Conectado!");
+  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+  struct tm timeInfo;
+  while (!getLocalTime(&timeInfo, 10000)) {
+    Serial.println("Aguardando sincronização do relógio...");
+}
   lcd.clear();
   lcd.print("WiFi Conectado!");
   delay(2000);
@@ -99,6 +113,13 @@ void loop() {
       } else {
         Serial.println("Falha no envio.");
       }
+      bool sucessoApi = enviarLeituraAPI(ph_act);
+
+if (sucessoApi) {
+  Serial.println("Leitura enviada ao site.");
+} else {
+  Serial.println("Falha ao enviar leitura ao site.");
+}
     } else {
       Serial.println("Erro: Wi-Fi desconectado.");
     }
@@ -197,4 +218,58 @@ String lerCelula(String identificacao, String celula) {
   
   http.end();
   return response;
+}
+
+bool enviarLeituraAPI(float ph) {
+  static const char* rootCACert = R"EOF(
+-----BEGIN CERTIFICATE-----
+MIIDjjCCAnagAwIBAgIQAzrx5qcRqaC7KGSxHQn65TANBgkqhkiG9w0BAQsFADBh
+MQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3
+d3cuZGlnaWNlcnQuY29tMSAwHgYDVQQDExdEaWdpQ2VydCBHbG9iYWwgUm9vdCBH
+MjAeFw0xMzA4MDExMjAwMDBaFw0zODAxMTUxMjAwMDBaMGExCzAJBgNVBAYTAlVT
+MRUwEwYDVQQKEwxEaWdpQ2VydCBJbmMxGTAXBgNVBAsTEHd3dy5kaWdpY2VydC5j
+b20xIDAeBgNVBAMTF0RpZ2lDZXJ0IEdsb2JhbCBSb290IEcyMIIBIjANBgkqhkiG
+9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuzfNNNx7a8myaJCtSnX/RrohCgiN9RlUyfuI
+2/Ou8jqJkTx65qsGGmvPrC3oXgkkRLpimn7Wo6h+4FR1IAWsULecYxpsMNzaHxmx
+1x7e/dfgy5SDN67sH0NO3Xss0r0upS/kqbitOtSZpLYl6ZtrAGCSYP9PIUkY92eQ
+q2EGnI/yuum06ZIya7XzV+hdG82MHauVBJVJ8zUtluNJbd134/tJS7SsVQepj5Wz
+tCO7TG1F8PapspUwtP1MVYwnSlcUfIKdzXOS0xZKBgyMUNGPHgm+F6HmIcr9g+UQ
+vIOlCsRnKPZzFBQ9RnbDhxSJITRNrw9FDKZJobq7nMWxM4MphQIDAQABo0IwQDAP
+BgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBhjAdBgNVHQ4EFgQUTiJUIBiV
+5uNu5g/6+rkS7QYXjzkwDQYJKoZIhvcNAQELBQADggEBAGBnKJRvDkhj6zHd6mcY
+1Yl9PMWLSn/pvtsrF9+wX3N3KjITOYFnQoQj8kVnNeyIv/iPsGEMNKSuIEyExtv4
+NeF22d+mQrvHRAiGfzZ0JFrabA0UWTW98kndth/Jsw1HKj2ZL7tcu7XUIOGZX1NG
+Fdtom/DzMNU+MeKNhJ7jitralj41E6Vf8PlwUHBHQRFXGU7Aj64GxJUTFy8bJZ91
+8rGOmaFvE7FBcf6IKshPECBV1/MUReXgRPTqh5Uykw7+U0b6LJ3/iyK5S9kJRaTe
+pLiaWN0bfVKfjllDiIGknibVb63dDcY3fe0Dkhvld1927jyNxF1WW6LZZm6zNTfl
+MrY=
+-----END CERTIFICATE-----
+)EOF";
+
+  WiFiClientSecure client;
+  client.setCACert(rootCACert);
+
+  HTTPClient http;
+  if (!http.begin(client, apiURL)) {
+    Serial.println("Falha ao iniciar conexão HTTPS com o site.");
+    return false;
+  }
+
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-Device-Key", ESP32_DEVICE_KEY);
+
+  String payload = "{\"ph\":" + String(ph, 2) + "}";
+  int responseCode = http.POST(payload);
+
+  if (responseCode > 0) {
+    Serial.print("Resposta da API: ");
+    Serial.println(responseCode);
+    Serial.println(http.getString());
+  } else {
+    Serial.print("Erro no envio à API: ");
+    Serial.println(http.errorToString(responseCode));
+  }
+
+  http.end();
+  return responseCode == 201;
 }

@@ -6,6 +6,7 @@ import { authRouter } from './routes/auth.js';
 import { poolsRouter } from './routes/pools.js';
 import { alertsRouter } from './routes/alerts.js';
 import { settingsRouter } from './routes/settings.js';
+import { deviceRouter } from './routes/device.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(__dirname, '..', 'public');
@@ -15,6 +16,7 @@ app.use(express.json());
 
 app.use('/api/auth', authRouter);
 app.use('/api/pools', poolsRouter);
+app.use('/api/device', deviceRouter);
 app.use('/api/alerts', alertsRouter);
 app.use('/api/settings', settingsRouter);
 
