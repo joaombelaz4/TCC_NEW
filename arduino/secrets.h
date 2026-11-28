@@ -1,0 +1,2 @@
+#pragma once
+#define ESP32_DEVICE_KEY "cde1a5c3f2a619d0978f28ef72598f5ee6d16b79a48dfa4d5a783ddb708ed773"

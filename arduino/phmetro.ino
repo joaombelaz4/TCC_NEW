@@ -65,7 +65,7 @@ void setup() {
 void loop() {
   // 1. Faz a leitura do sensor de pH (mesma lógica do seu projeto)
   for (int i = 0; i < 10; i++) {
-    buffer_arr[i] = analogRead(PH_SENSOR_PIN);
+   buffer_arr[i] = analogReadMilliVolts(PH_SENSOR_PIN); 
     delay(30);
   }
 
@@ -85,8 +85,13 @@ void loop() {
   for (int i = 2; i < 8; i++)
     avgval += buffer_arr[i];
 
-  float volt = (float)avgval * 3.3 / 4095.0 / 6;
-  ph_act = -5.70 * volt + calibration_value;
+float volt = (float)avgval / 6.0 / 1000.0;
+ph_act = -6.72646 * volt + 24.71749;
+
+Serial.print("Tensao media: ");
+Serial.print(volt * 1000.0, 0);
+Serial.print(" mV | pH: ");
+Serial.println(ph_act, 2);
 
   // Exibe no Serial Monitor e LCD em tempo real
   Serial.print("pH Value: ");
