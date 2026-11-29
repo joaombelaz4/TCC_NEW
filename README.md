@@ -111,6 +111,17 @@ Essa rota registra as leituras no mesmo histórico usado pelo site. O Dashboard 
 
 `arduino/phmetro.txt` é uma cópia de referência do código; editá-lo não altera o firmware gravado no ESP32. Para mudar o programa da placa, abra ou copie o código para um sketch `.ino` no Arduino IDE, selecione a placa e a porta e use **Upload**. Grave apenas depois de conferir as configurações de rede e calibração.
 
+### Configurar o Wi-Fi sem editar o firmware
+
+Depois de gravar no ESP32 a versão atualizada de `arduino/phmetro.ino` (essa atualização inicial ainda exige Arduino IDE e cabo USB), não é mais necessário editar o sketch para trocar a rede:
+
+1. Ligue o ESP32. Se ele não conseguir conectar à rede salva, o visor LCD mostrará o nome e a senha temporária da rede de configuração `MOpH-XXXX`.
+2. Conecte o celular ou computador a essa rede. Se o sistema avisar que não há internet, escolha permanecer conectado.
+3. Abra `http://192.168.4.1`, informe o nome e a senha da rede Wi-Fi desejada e toque em **Conectar**.
+4. Quando a página confirmar a conexão, volte a conectar o celular ou computador à rede habitual.
+
+As credenciais ficam armazenadas na memória do ESP32 e são enviadas somente pelo portal local; não são enviadas ao site ou ao servidor. O portal volta a abrir automaticamente se a conexão salva falhar.
+
 O firmware de referência também contém envio ao Google Sheets. Esse envio é separado da integração do site: o Dashboard recebe a leitura serial pelo navegador.
 
 ## Estrutura do projeto

@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useAuth, ApiError } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 
 export default function Login() {
   const { login, register } = useAuth();
@@ -10,6 +11,7 @@ export default function Login() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const { theme } = useTheme();
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -36,15 +38,11 @@ export default function Login() {
     <div className="min-h-screen flex items-center justify-center p-4" style={{ background: 'var(--background)' }}>
       <div className="w-full max-w-sm rounded-xl p-8" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
         <div className="flex flex-col items-center mb-6">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-3" style={{ background: 'rgba(6,182,212,0.15)', border: '1px solid rgba(6,182,212,0.35)' }}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2C8.5 2 5 7 5 12s3.5 10 7 10 7-5 7-10S15.5 2 12 2z" stroke="var(--primary)" strokeWidth="1.5" />
-              <path d="M5 12h14" stroke="var(--primary)" strokeWidth="1.5" strokeLinecap="round" />
-              <circle cx="12" cy="12" r="2" fill="var(--primary)" />
-            </svg>
-          </div>
-          <h1 className="text-lg font-semibold" style={{ color: 'var(--foreground)' }}>MOpH</h1>
-          <p className="text-xs" style={{ color: 'var(--muted-foreground)' }}>Monitor Online de pH</p>
+            <img
+              src={theme === 'dark' ? '/logoEscuro.png' : '/logoClaro.png'}
+              alt="Logo MOpH"
+              className="h-30 w-30 object-contain"
+            />
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -52,7 +50,7 @@ export default function Login() {
             <Field label="Nome completo">
               <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="João da Silva" />
             </Field>
-          )}
+          )}+
           <Field label="E-mail">
             <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="seu@email.com" />
           </Field>

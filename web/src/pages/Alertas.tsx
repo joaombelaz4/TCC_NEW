@@ -26,7 +26,7 @@ export default function Alertas() {
   }, [selectedPool?.id, selectedPool?.name]);
 
   if (!selectedPool) {
-    return <div className="p-6"><EmptyState title="Nenhuma piscina selecionada." /></div>;
+    return <div className="p-4 sm:p-6"><EmptyState title="Nenhuma piscina selecionada." /></div>;
   }
 
   if (loading) return null;
@@ -46,7 +46,7 @@ export default function Alertas() {
   ];
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="space-y-5 p-4 sm:p-6">
       {/* Status geral, calculado a partir dos dados reais da piscina selecionada */}
       <div
         className="rounded-xl p-5 flex items-center gap-5 flex-wrap"
@@ -86,10 +86,10 @@ export default function Alertas() {
         ))}
       </div>
 
-      <div className="flex gap-1 p-1 rounded-lg w-fit" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+      <div className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg p-1" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
         {filterBtns.map(f => (
           <button key={f.id} onClick={() => setFilter(f.id)}
-            className="px-4 py-2 rounded-md text-sm font-medium transition-all"
+            className="flex-shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-all sm:px-4"
             style={{ background: filter === f.id ? 'rgba(6,182,212,0.15)' : 'transparent', color: filter === f.id ? 'var(--accent)' : 'var(--muted-foreground)', border: filter === f.id ? '1px solid rgba(6,182,212,0.3)' : '1px solid transparent' }}>
             {f.label}
           </button>

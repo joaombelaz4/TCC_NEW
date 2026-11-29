@@ -13,6 +13,8 @@ import { getPhColor } from '../lib/phColor';
 interface Props {
   onNavigate: (page: Page) => void;
   onCreatePool: () => void;
+  onEditPool: () => void;
+  onDeletePool: () => Promise<void>;
 }
 
 function CustomTooltip({ active, payload, label }: { active?: boolean; payload?: { value: number }[]; label?: string }) {
@@ -34,33 +36,52 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
   );
 }
 
-function PoolCard({ pool, history, alerts, onNavigate, onRegister }: {
+function PoolCard({ pool, history, alerts, onNavigate, onRegister, onEditPool, onDeletePool }: {
   pool: Pool;
   history: Reading[];
   alerts: Alert[];
   onNavigate: (page: Page) => void;
   onRegister: (poolId: number) => void;
+  onEditPool: () => void;
+  onDeletePool: () => Promise<void>;
 }) {
   const hasReadings = pool.readings > 0 && pool.pH !== null;
   const chartData = [...history].reverse().slice(-12).map(reading => ({
     time: new Date(reading.recordedAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ''),
     ph: reading.ph,
   }));
-  const totalOk = history.filter(reading => reading.status === 'ok').length;
   const totalAlerts = history.filter(reading => reading.status !== 'ok').length;
+  const hasCriticalAlerts = history.some(reading => reading.status === 'danger');
+  const hasWarningAlerts = history.some(reading => reading.status === 'warn');
+  const alertsColor = hasCriticalAlerts ? '#ef4444' : hasWarningAlerts ? '#f59e0b' : 'var(--accent)';
   const avgPh = history.length ? (history.reduce((sum, reading) => sum + reading.ph, 0) / history.length).toFixed(2) : '--';
   const outOfRange = pool.pH !== null && (pool.pH < 7.2 || pool.pH > 7.6);
   const latestPh = pool.pH ?? (history.length ? history[0].ph : null);
   const latestColor = latestPh !== null ? getPhColor(latestPh) : 'var(--accent)';
 
   return (
-    <article className="rounded-xl p-5 flex flex-col gap-5 flex-1 min-h-0" style={{ background: 'var(--card)', border: `1px solid ${outOfRange ? 'rgba(245,158,11,0.35)' : 'var(--border)'}` }}>
+    <article className="flex min-h-0 flex-1 flex-col gap-4 rounded-xl p-4 sm:gap-5 sm:p-5" style={{ background: 'var(--card)', border: `1px solid ${outOfRange ? 'rgba(245,158,11,0.35)' : 'var(--border)'}` }}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold" style={{ color: 'var(--foreground)' }}>{pool.name}</h2>
           <p className="text-xs mt-1" style={{ color: 'var(--muted-foreground)' }}>{pool.size ?? 'Tamanho não informado'}</p>
         </div>
-        {outOfRange && <span className="text-xs px-2 py-1 rounded-md" style={{ color: '#f59e0b', background: 'rgba(245,158,11,0.1)' }}>Fora da faixa</span>}
+        <div className="flex flex-shrink-0 items-center gap-2">
+          <button
+            onClick={onEditPool}
+            className="whitespace-nowrap rounded-lg px-2 py-2 text-xs font-medium sm:px-3 sm:text-sm"
+            style={{ color: 'var(--muted-foreground)' }}
+          >
+            <i className="fi fi-sr-pencil"></i>
+          </button>
+          <button
+            onClick={() => { void onDeletePool(); }}
+            className="whitespace-nowrap rounded-lg px-2 py-2 text-xs font-medium sm:px-3 sm:text-sm"
+            style={{ color: '#ef4444' }}
+          >
+            <i className="fi fi-ss-trash"></i>
+          </button>
+        </div>
       </div>
 
       <div className="grid flex-1 min-h-0 grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)] gap-5 items-stretch">
@@ -75,8 +96,7 @@ function PoolCard({ pool, history, alerts, onNavigate, onRegister }: {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <Stat label="pH atual" value={pool.pH !== null ? pool.pH.toFixed(2) : '--'} accent={latestColor} />
             <Stat label="Média" value={avgPh} accent={history.length ? getPhColor(Number(avgPh)) : 'var(--accent)'} />
-            <Stat label="Leituras OK" value={`${totalOk}/${history.length}`} accent="var(--accent)" />
-            <Stat label="Alertas" value={`${totalAlerts}`} accent={totalAlerts ? '#f59e0b' : 'var(--accent)'} />
+            <Stat label="Alertas" value={`${totalAlerts}`} accent={alertsColor} />
           </div>
           <div className="flex justify-between text-xs" style={{ color: 'var(--muted-foreground)', fontFamily: "'JetBrains Mono', monospace" }}>
             <span>Última medição</span>
@@ -117,7 +137,7 @@ function PoolCard({ pool, history, alerts, onNavigate, onRegister }: {
   );
 }
 
-export default function Dashboard({ onNavigate, onCreatePool }: Props) {
+export default function Dashboard({ onNavigate, onCreatePool, onEditPool, onDeletePool }: Props) {
   const { pools, loading: poolsLoading, selectedPool } = usePools();
   const [histories, setHistories] = useState<Record<number, Reading[]>>({});
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -144,7 +164,7 @@ export default function Dashboard({ onNavigate, onCreatePool }: Props) {
   if (poolsLoading || initialDataLoading) return null;
 
   return (
-    <div className="flex min-h-full flex-col gap-6 p-6 md:p-8">
+    <div className="flex min-h-full flex-col gap-4 p-4 sm:gap-6 sm:p-6 md:p-8">
       <Esp32WifiPanel />
       {pools.length === 0 ? (
         <div className="rounded-lg" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
@@ -158,7 +178,7 @@ export default function Dashboard({ onNavigate, onCreatePool }: Props) {
       </div>
       <div className="grid flex-1 min-h-0 grid-cols-1 gap-6">
         {selectedPool && (
-          <PoolCard key={selectedPool.id} pool={selectedPool} history={histories[selectedPool.id] ?? []} alerts={alerts.filter(alert => alert.pool === selectedPool.name)} onNavigate={onNavigate} onRegister={setReadingPoolId} />
+          <PoolCard key={selectedPool.id} pool={selectedPool} history={histories[selectedPool.id] ?? []} alerts={alerts.filter(alert => alert.pool === selectedPool.name)} onNavigate={onNavigate} onRegister={setReadingPoolId} onEditPool={onEditPool} onDeletePool={onDeletePool} />
         )}
       </div>
       {readingPoolId !== null && <NewReadingModal poolId={readingPoolId} onClose={() => setReadingPoolId(null)} />}

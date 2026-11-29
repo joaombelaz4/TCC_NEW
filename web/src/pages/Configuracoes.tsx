@@ -28,7 +28,7 @@ function Field({ label, value, onChange, hint, type = 'text' }: { label: string;
 
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
-    <section className="rounded-xl p-6 space-y-4" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+    <section className="space-y-4 rounded-xl p-4 sm:p-6" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
       <div>
         <h2 className="text-sm font-semibold" style={{ color: 'var(--foreground)' }}>{title}</h2>
         <p className="text-xs mt-1" style={{ color: 'var(--muted-foreground)' }}>{hint}</p>
@@ -136,7 +136,7 @@ export default function Configuracoes() {
   if (loading) return null;
 
   return (
-    <div className="w-full min-h-full p-6 md:p-8 space-y-8">
+    <div className="w-full min-h-full space-y-6 p-4 sm:space-y-8 sm:p-6 md:p-8">
       <Section title="Dados da conta" hint="Atualize seu nome ou e-mail confirmando sua senha atual.">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Field label="Nome" value={account.name} onChange={value => updateAccount('name', value)} />

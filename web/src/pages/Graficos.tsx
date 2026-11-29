@@ -41,14 +41,14 @@ export default function Graficos() {
   }, [selectedPool?.id]);
 
   if (!selectedPool) {
-    return <div className="p-6"><EmptyState title="Nenhuma piscina selecionada." /></div>;
+    return <div className="p-4 sm:p-6"><EmptyState title="Nenhuma piscina selecionada." /></div>;
   }
 
   if (loading) return null;
 
   if (readings.length === 0) {
     return (
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         <div className="rounded-xl" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
           <EmptyState
             title="Ainda não há medições suficientes para gerar gráficos."
@@ -80,12 +80,12 @@ export default function Graficos() {
   ];
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex gap-1 p-1 rounded-lg" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+        <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg p-1" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
           {views.map(v => (
             <button key={v.id} onClick={() => setView(v.id)}
-              className="px-4 py-2 rounded-md text-sm font-medium transition-all"
+              className="flex-shrink-0 rounded-md px-3 py-2 text-sm font-medium transition-all sm:px-4"
               style={{ background: view === v.id ? 'rgba(6,182,212,0.15)' : 'transparent', color: view === v.id ? 'var(--accent)' : 'var(--muted-foreground)', border: view === v.id ? '1px solid rgba(6,182,212,0.3)' : '1px solid transparent' }}>
               {v.label}
             </button>
@@ -96,7 +96,7 @@ export default function Graficos() {
         </span>
       </div>
 
-      <div className="rounded-xl p-6" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+      <div className="rounded-xl p-4 sm:p-6" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
         <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
           <div>
             <h2 className="text-sm font-semibold" style={{ color: 'var(--foreground)' }}>

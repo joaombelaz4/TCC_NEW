@@ -1,6 +1,9 @@
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 #include <WiFi.h>
+#include <WebServer.h>
+#include <DNSServer.h>
+#include <Preferences.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 
@@ -8,14 +11,18 @@
 #include "secrets.h"
 #include <time.h>
 
-// --- CONFIGURAÇÕES DE REDE ---
-const char* ssid = "ROFIMOSE";
-const char* password = "2b2p9y8q";
+// --- CONFIGURAÇÕES DE ENVIO ---
 const String googleScriptURL = "https://script.google.com/macros/s/AKfycbxD026GRuwsrpp4ZtVupe28RtveiGlBh_EIm5JTVj0ZVDQr7-PpcuFOE49jmAYInrWP/exec";
 const String boardID = "ESP32_pH_01"; // Identificação única da sua placa
 
 const char* apiURL = "https://congenial-rotary-phone-r46jgr9p79953594v-3000.app.github.dev/api/device/readings/ph";
 bool enviarLeituraAPI(float ph);
+
+Preferences wifiPreferences;
+WebServer wifiPortalServer(80);
+DNSServer wifiDnsServer;
+bool wifiCredentialsSubmitted = false;
+String wifiConnectionState = "idle";
 
 // --- CONFIGURAÇÃO DO LCD (I2C) ---
 LiquidCrystal_I2C lcd(0x27, 16, 2);
@@ -31,6 +38,190 @@ float ph_act;
 unsigned long ultimaLeitura = 0;
 const long intervaloEnvio = 5000; 
 
+const char wifiPortalPage[] PROGMEM = R"rawliteral(
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configurar Wi-Fi do MOpH</title>
+  <style>
+    body{font:16px system-ui,sans-serif;background:#f1f5f9;color:#0f172a;margin:0;padding:24px}
+    main{max-width:420px;margin:6vh auto;background:white;padding:24px;border-radius:16px;box-shadow:0 12px 36px #0f172a1a}
+    h1{font-size:1.4rem;margin-top:0}p{color:#475569;line-height:1.5}
+    label{display:block;font-weight:600;margin:18px 0 6px}
+    input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
+    button{width:100%;margin-top:20px;padding:12px;border:0;border-radius:8px;background:#0891b2;color:white;font:600 1rem system-ui}
+    #status{min-height:1.5em;margin-top:16px}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Conectar o MOpH ao Wi-Fi</h1>
+    <p>Informe os dados da rede Wi-Fi que o ESP32 deve usar. A senha é enviada somente para este dispositivo.</p>
+    <form action="/save" method="post">
+      <label for="ssid">Nome da rede (SSID)</label>
+      <input id="ssid" name="ssid" maxlength="32" required autocomplete="off">
+      <label for="password">Senha da rede</label>
+      <input id="password" name="password" type="password" maxlength="63" autocomplete="new-password">
+      <button type="submit">Conectar</button>
+    </form>
+    <p id="status" role="status"></p>
+  </main>
+  <script>
+    const statusText = document.getElementById('status');
+    window.setInterval(async () => {
+      try {
+        const response = await fetch('/status');
+        const result = await response.json();
+        if (result.status === 'connected') statusText.textContent = 'Conectado! Você já pode voltar à rede Wi-Fi habitual.';
+        if (result.status === 'failed') statusText.textContent = 'Não foi possível conectar. Confira os dados e tente novamente.';
+      } catch {}
+    }, 1500);
+    if (new URLSearchParams(location.search).has('saved')) {
+      statusText.textContent = 'Dados recebidos. Tentando conectar à rede…';
+    }
+  </script>
+</body>
+</html>
+)rawliteral";
+
+bool connectToSavedWiFi(bool keepPortalAvailable) {
+  if (!wifiPreferences.begin("wifi", true)) return false;
+  const String ssid = wifiPreferences.getString("ssid", "");
+  const String password = wifiPreferences.getString("password", "");
+  wifiPreferences.end();
+  if (ssid.isEmpty()) return false;
+
+  WiFi.mode(keepPortalAvailable ? WIFI_AP_STA : WIFI_STA);
+  WiFi.begin(ssid.c_str(), password.c_str());
+  const unsigned long startedAt = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - startedAt < 20000) {
+    if (keepPortalAvailable) {
+      wifiDnsServer.processNextRequest();
+      wifiPortalServer.handleClient();
+    }
+    delay(100);
+  }
+  return WiFi.status() == WL_CONNECTED;
+}
+
+bool startWiFiSetupPortal() {
+  WiFi.mode(WIFI_AP_STA);
+  const IPAddress portalIP(192, 168, 4, 1);
+  if (!WiFi.softAPConfig(portalIP, portalIP, IPAddress(255, 255, 255, 0))) {
+    Serial.println("Falha ao configurar o endereço do portal Wi-Fi.");
+    return false;
+  }
+
+  String mac = WiFi.macAddress();
+  mac.replace(":", "");
+  String apName = "MOpH-";
+  apName += mac.substring(mac.length() - 4);
+  const char alphabet[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  char apPassword[9];
+  for (size_t i = 0; i < sizeof(apPassword) - 1; i++) {
+    apPassword[i] = alphabet[esp_random() % (sizeof(alphabet) - 1)];
+  }
+  apPassword[sizeof(apPassword) - 1] = '\0';
+
+  if (!WiFi.softAP(apName.c_str(), apPassword)) {
+    Serial.println("Falha ao iniciar a rede de configuração do Wi-Fi.");
+    return false;
+  }
+
+  wifiDnsServer.start(53, "*", WiFi.softAPIP());
+  wifiPortalServer.on("/", HTTP_GET, []() {
+    wifiPortalServer.send_P(200, "text/html; charset=utf-8", wifiPortalPage);
+  });
+  wifiPortalServer.on("/save", HTTP_POST, []() {
+    const String ssid = wifiPortalServer.arg("ssid");
+    const String password = wifiPortalServer.arg("password");
+    if (ssid.isEmpty() || ssid.length() > 32 || password.length() > 63 ||
+        (!password.isEmpty() && password.length() < 8)) {
+      wifiPortalServer.send(400, "text/plain; charset=utf-8",
+                            "Dados inválidos. Verifique o nome da rede e a senha.");
+      return;
+    }
+
+    if (!wifiPreferences.begin("wifi", false)) {
+      wifiPortalServer.send(500, "text/plain; charset=utf-8",
+                            "Não foi possível salvar as configurações no ESP32.");
+      return;
+    }
+    const size_t savedSsid = wifiPreferences.putString("ssid", ssid);
+    const size_t savedPassword = wifiPreferences.putString("password", password);
+    wifiPreferences.end();
+    if (savedSsid != ssid.length() || savedPassword != password.length()) {
+      wifiPortalServer.send(500, "text/plain; charset=utf-8",
+                            "Não foi possível salvar as configurações no ESP32.");
+      return;
+    }
+
+    wifiCredentialsSubmitted = true;
+    wifiConnectionState = "connecting";
+    wifiPortalServer.sendHeader("Location", "/?saved=1");
+    wifiPortalServer.send(303);
+  });
+  wifiPortalServer.on("/status", HTTP_GET, []() {
+    String response = "{\"status\":\"";
+    response += wifiConnectionState;
+    response += "\"}";
+    wifiPortalServer.send(200, "application/json", response);
+  });
+  wifiPortalServer.onNotFound([]() {
+    wifiPortalServer.sendHeader("Location", "http://192.168.4.1/", true);
+    wifiPortalServer.send(302, "text/plain", "");
+  });
+  wifiPortalServer.begin();
+
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print(apName.substring(0, 16));
+  lcd.setCursor(0, 1);
+  lcd.print(apPassword);
+  Serial.println("Modo de configuração Wi-Fi ativo; credencial temporária exibida no LCD.");
+  return true;
+}
+
+void configureWiFiConnection() {
+  if (connectToSavedWiFi(false)) return;
+
+  wifiCredentialsSubmitted = false;
+  wifiConnectionState = "idle";
+  if (!startWiFiSetupPortal()) return;
+  while (true) {
+    while (!wifiCredentialsSubmitted) {
+      wifiDnsServer.processNextRequest();
+      wifiPortalServer.handleClient();
+      delay(2);
+    }
+    wifiCredentialsSubmitted = false;
+    if (connectToSavedWiFi(true)) {
+      wifiConnectionState = "connected";
+      lcd.clear();
+      lcd.print("Wi-Fi conectado");
+      const unsigned long connectedAt = millis();
+      while (millis() - connectedAt < 2500) {
+        wifiDnsServer.processNextRequest();
+        wifiPortalServer.handleClient();
+        delay(10);
+      }
+      wifiPortalServer.stop();
+      wifiDnsServer.stop();
+      WiFi.softAPdisconnect(true);
+      WiFi.mode(WIFI_STA);
+      return;
+    }
+
+    wifiConnectionState = "failed";
+    WiFi.disconnect(false, false);
+    lcd.clear();
+    lcd.print("Falha no Wi-Fi");
+    delay(1500);
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   Serial.print("Comprimento da chave carregada: ");
@@ -43,12 +234,8 @@ void setup() {
   lcd.setCursor(0, 0);
   lcd.print("Conectando Wi-Fi");
 
-  // Conecta ao Wi-Fi
-  WiFi.begin(ssid, password);
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
-  }
+  // Usa credenciais salvas ou abre o portal local de configuração.
+  configureWiFiConnection();
   
   Serial.println("\nWi-Fi Conectado!");
   configTime(0, 0, "pool.ntp.org", "time.nist.gov");
