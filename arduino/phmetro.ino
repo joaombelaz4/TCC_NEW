@@ -30,6 +30,7 @@ LiquidCrystal_I2C lcd(0x27, 16, 2);
 
 // --- CONFIGURAÇÕES DO SENSOR DE pH ---
 #define PH_SENSOR_PIN 34  // GPIO34 conectado ao sensor de pH
+#define WIFI_RESET_PIN 0   // Botão BOOT; segure por 3 segundos na inicialização
 float calibration_value = 21.34 + 1.5;
 unsigned long int avgval;
 int buffer_arr[10], temp;
@@ -67,6 +68,7 @@ const char wifiPortalPage[] PROGMEM = R"rawliteral(
       <input id="password" name="password" type="password" maxlength="63" autocomplete="new-password">
       <button type="submit">Conectar</button>
     </form>
+    <button type="button" onclick="fetch('/forget',{method:'POST'}).then(()=>location.reload())">Esquecer rede atual</button>
     <p id="status" role="status"></p>
   </main>
   <script>
@@ -119,6 +121,14 @@ bool connectToSavedWiFi(bool keepPortalAvailable) {
   wifiFailureCode = static_cast<uint8_t>(status);
   Serial.printf("Resultado da conexão Wi-Fi: status %u\n", wifiFailureCode);
   return status == WL_CONNECTED;
+}
+
+bool clearSavedWiFiCredentials() {
+  WiFi.disconnect(true, true);
+  if (!wifiPreferences.begin("wifi", false)) return false;
+  const bool cleared = wifiPreferences.clear();
+  wifiPreferences.end();
+  return cleared;
 }
 
 bool startWiFiSetupPortal() {
@@ -177,6 +187,18 @@ bool startWiFiSetupPortal() {
     wifiConnectionState = "connecting";
     wifiPortalServer.sendHeader("Location", "/?saved=1");
     wifiPortalServer.send(303);
+  });
+  wifiPortalServer.on("/forget", HTTP_POST, []() {
+    if (!clearSavedWiFiCredentials()) {
+      wifiPortalServer.send(500, "text/plain; charset=utf-8",
+                            "Não foi possível apagar os dados da rede.");
+      return;
+    }
+    wifiPortalServer.send(200, "text/plain; charset=utf-8",
+                          "Rede apagada. Reiniciando...");
+    wifiCredentialsSubmitted = false;
+    delay(300);
+    ESP.restart();
   });
   wifiPortalServer.on("/status", HTTP_GET, []() {
     String response = "{\"status\":\"";
@@ -242,6 +264,7 @@ void configureWiFiConnection() {
 
 void setup() {
   Serial.begin(115200);
+  pinMode(WIFI_RESET_PIN, INPUT_PULLUP);
   
   // Inicializa LCD
   Wire.begin();
@@ -249,6 +272,28 @@ void setup() {
   lcd.backlight();
   lcd.setCursor(0, 0);
   lcd.print("Conectando Wi-Fi");
+
+  if (digitalRead(WIFI_RESET_PIN) == LOW) {
+    lcd.clear();
+    lcd.print("Segure para");
+    lcd.setCursor(0, 1);
+    lcd.print("esquecer Wi-Fi");
+    const unsigned long pressedAt = millis();
+    while (digitalRead(WIFI_RESET_PIN) == LOW && millis() - pressedAt < 3000) {
+      delay(20);
+    }
+    if (digitalRead(WIFI_RESET_PIN) == LOW) {
+      if (clearSavedWiFiCredentials()) {
+        lcd.clear();
+        lcd.print("Wi-Fi apagado");
+      } else {
+        lcd.clear();
+        lcd.print("Erro ao apagar");
+      }
+      delay(1500);
+      ESP.restart();
+    }
+  }
 
   // Usa credenciais salvas ou abre o portal local de configuração.
   configureWiFiConnection();
