@@ -122,6 +122,8 @@ Depois de gravar no ESP32 a versão atualizada de `arduino/phmetro.ino` (essa at
 
 As credenciais ficam armazenadas na memória do ESP32 e são enviadas somente pelo portal local; não são enviadas ao site ou ao servidor. O portal volta a abrir automaticamente se a conexão salva falhar.
 
+Redes Wi-Fi abertas (sem senha) também podem ser configuradas. Redes escolares que exigem usuário institucional, WPA2-Enterprise/802.1X ou uma página de autenticação no navegador não são suportadas por este firmware; nesses casos, use uma rede 2,4 GHz compatível, como uma rede de convidados WPA2-Personal.
+
 O firmware de referência também contém envio ao Google Sheets. Esse envio é separado da integração do site: o Dashboard recebe a leitura serial pelo navegador.
 
 ## Estrutura do projeto

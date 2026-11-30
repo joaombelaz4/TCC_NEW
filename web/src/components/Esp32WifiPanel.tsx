@@ -4,7 +4,7 @@ import { usePools } from '../context/PoolContext';
 
 export default function Esp32WifiPanel() {
   const { selectedPool, refresh } = usePools();
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
+  const [serverCheckedAt, setServerCheckedAt] = useState<Date | null>(null);
   const [error, setError] = useState('');
   const [syncing, setSyncing] = useState(false);
 
@@ -16,7 +16,7 @@ export default function Esp32WifiPanel() {
       try {
         await refresh();
         if (active) {
-          setLastUpdatedAt(new Date());
+          setServerCheckedAt(new Date());
           setError('');
         }
       } catch (caught) {
@@ -37,7 +37,7 @@ export default function Esp32WifiPanel() {
   }, [refresh]);
 
   const lastReadingLabel = selectedPool?.lastReadingAt
-    ? new Date(selectedPool.lastReadingAt).toLocaleTimeString('pt-BR')
+    ? new Date(selectedPool.lastReadingAt).toLocaleString('pt-BR')
     : 'Nenhuma leitura recebida';
 
   return (
@@ -45,15 +45,17 @@ export default function Esp32WifiPanel() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--foreground)' }}>
-            <span className="inline-block h-2 w-2 rounded-full" style={{ background: error ? '#ef4444' : lastUpdatedAt ? '#22c55e' : 'var(--muted-foreground)' }} />
-            Leituras do ESP32 via Wi-Fi
+            <span className="inline-block h-2 w-2 rounded-full" style={{ background: error ? '#ef4444' : selectedPool?.lastReadingAt ? '#22c55e' : 'var(--muted-foreground)' }} />
+            Leituras recebidas do ESP32
           </div>
           <p className="mt-1 text-xs" style={{ color: error ? '#ef4444' : 'var(--muted-foreground)' }} aria-live="polite">
-            {error || (syncing && !lastUpdatedAt
+            {error || (syncing && !serverCheckedAt
               ? 'Conectando ao servidor…'
               : selectedPool
-                ? `Última leitura: ${lastReadingLabel} · ${syncing ? 'atualizando…' : lastUpdatedAt ? `sincronizado às ${lastUpdatedAt.toLocaleTimeString('pt-BR')}` : 'aguardando sincronização'}`
-                : 'Selecione uma piscina para acompanhar as leituras')}
+                ? selectedPool.lastReadingAt
+                  ? `Última leitura registrada: ${lastReadingLabel} · ${syncing ? 'consultando servidor…' : serverCheckedAt ? `servidor consultado às ${serverCheckedAt.toLocaleTimeString('pt-BR')}` : 'aguardando consulta ao servidor'}`
+                  : `Servidor ${syncing ? 'sendo consultado' : serverCheckedAt ? `consultado às ${serverCheckedAt.toLocaleTimeString('pt-BR')}` : 'aguardando consulta'}; nenhuma leitura de pH recebida ainda. Confira no Monitor Serial se o envio à API retorna HTTP 201.`
+                : 'Nenhuma piscina selecionada')}
           </p>
         </div>
         <div className="font-mono text-2xl font-semibold tabular-nums" style={{ color: 'var(--accent)' }} aria-live="polite">

@@ -23,6 +23,7 @@ WebServer wifiPortalServer(80);
 DNSServer wifiDnsServer;
 bool wifiCredentialsSubmitted = false;
 String wifiConnectionState = "idle";
+uint8_t wifiFailureCode = 0;
 
 // --- CONFIGURAÇÃO DO LCD (I2C) ---
 LiquidCrystal_I2C lcd(0x27, 16, 2);
@@ -75,7 +76,14 @@ const char wifiPortalPage[] PROGMEM = R"rawliteral(
         const response = await fetch('/status');
         const result = await response.json();
         if (result.status === 'connected') statusText.textContent = 'Conectado! Você já pode voltar à rede Wi-Fi habitual.';
-        if (result.status === 'failed') statusText.textContent = 'Não foi possível conectar. Confira os dados e tente novamente.';
+        if (result.status === 'failed') {
+          const messages = {
+            1: 'Rede não encontrada. Confira o nome (SSID) e se a rede 2,4 GHz está ativa.',
+            4: 'O roteador recusou a conexão. Confira a senha e o tipo de autenticação.',
+            6: 'O ESP32 foi desconectado. Confira o sinal, a banda 2,4 GHz e as regras da rede.',
+          };
+          statusText.textContent = messages[result.code] || `Não foi possível conectar (código Wi-Fi ${result.code}). Rede escolar com login institucional pode não ser compatível.`;
+        }
       } catch {}
     }, 1500);
     if (new URLSearchParams(location.search).has('saved')) {
@@ -94,7 +102,11 @@ bool connectToSavedWiFi(bool keepPortalAvailable) {
   if (ssid.isEmpty()) return false;
 
   WiFi.mode(keepPortalAvailable ? WIFI_AP_STA : WIFI_STA);
-  WiFi.begin(ssid.c_str(), password.c_str());
+  if (password.isEmpty()) {
+    WiFi.begin(ssid.c_str());
+  } else {
+    WiFi.begin(ssid.c_str(), password.c_str());
+  }
   const unsigned long startedAt = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - startedAt < 20000) {
     if (keepPortalAvailable) {
@@ -103,7 +115,10 @@ bool connectToSavedWiFi(bool keepPortalAvailable) {
     }
     delay(100);
   }
-  return WiFi.status() == WL_CONNECTED;
+  const wl_status_t status = WiFi.status();
+  wifiFailureCode = static_cast<uint8_t>(status);
+  Serial.printf("Resultado da conexão Wi-Fi: status %u\n", wifiFailureCode);
+  return status == WL_CONNECTED;
 }
 
 bool startWiFiSetupPortal() {
@@ -166,7 +181,9 @@ bool startWiFiSetupPortal() {
   wifiPortalServer.on("/status", HTTP_GET, []() {
     String response = "{\"status\":\"";
     response += wifiConnectionState;
-    response += "\"}";
+    response += "\",\"code\":";
+    response += String(wifiFailureCode);
+    response += "}";
     wifiPortalServer.send(200, "application/json", response);
   });
   wifiPortalServer.onNotFound([]() {
@@ -199,6 +216,7 @@ void configureWiFiConnection() {
     wifiCredentialsSubmitted = false;
     if (connectToSavedWiFi(true)) {
       wifiConnectionState = "connected";
+      wifiFailureCode = 0;
       lcd.clear();
       lcd.print("Wi-Fi conectado");
       const unsigned long connectedAt = millis();
@@ -224,8 +242,6 @@ void configureWiFiConnection() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.print("Comprimento da chave carregada: ");
-  Serial.println(strlen("cde1a5c3f2a619d0978f28ef72598f5ee6d16b79a48dfa4d5a783ddb708ed773"));
   
   // Inicializa LCD
   Wire.begin();
@@ -240,9 +256,9 @@ void setup() {
   Serial.println("\nWi-Fi Conectado!");
   configTime(0, 0, "pool.ntp.org", "time.nist.gov");
   struct tm timeInfo;
-  while (!getLocalTime(&timeInfo, 10000)) {
-    Serial.println("Aguardando sincronização do relógio...");
-}
+  if (!getLocalTime(&timeInfo, 10000)) {
+    Serial.println("Horário NTP indisponível; continuando sem sincronização de horário.");
+  }
   lcd.clear();
   lcd.print("WiFi Conectado!");
   delay(2000);
@@ -344,13 +360,20 @@ bool escreverEmLista(String identificacao, int numDados, float dados[]) {
 
   int httpResponseCode = http.POST(jsonString);
 
-  if (httpResponseCode > 0) {
+  if (httpResponseCode >= 200 && httpResponseCode < 300) {
     String response = http.getString();
-    Serial.println("Resposta do Servidor: " + response);
+    Serial.print("Google Sheets respondeu HTTP ");
+    Serial.println(httpResponseCode);
+    Serial.println(response.substring(0, 200));
     flag_envio = true;
   } else {
-    Serial.print("Erro no envio HTTP, código: ");
+    Serial.print("Falha no envio ao Google Sheets. HTTP/transporte: ");
     Serial.println(httpResponseCode);
+    if (httpResponseCode > 0) {
+      Serial.println(http.getString().substring(0, 200));
+    } else {
+      Serial.println(http.errorToString(httpResponseCode));
+    }
     flag_envio = false;
   }
   
@@ -377,8 +400,16 @@ bool escreverEmCelula(String identificacao, String celula, String dado) {
 
   int httpResponseCode = http.POST(jsonString);
 
-  if (httpResponseCode > 0) {
+  if (httpResponseCode >= 200 && httpResponseCode < 300) {
     flag_envio = true;
+  } else {
+    Serial.print("Falha ao escrever célula. HTTP/transporte: ");
+    Serial.println(httpResponseCode);
+    if (httpResponseCode > 0) {
+      Serial.println(http.getString().substring(0, 200));
+    } else {
+      Serial.println(http.errorToString(httpResponseCode));
+    }
   }
   
   http.end();
@@ -402,10 +433,14 @@ String lerCelula(String identificacao, String celula) {
   int httpResponseCode = http.POST(jsonString);
   String response = "";
 
-  if (httpResponseCode > 0) {
+  if (httpResponseCode >= 200 && httpResponseCode < 300) {
     response = http.getString();
+  } else if (httpResponseCode > 0) {
+    response = "Falha HTTP ao ler célula: ";
+    response += String(httpResponseCode);
   } else {
-    response = "Erro ao ler célula";
+    response = "Falha de transporte ao ler célula: ";
+    response += http.errorToString(httpResponseCode);
   }
   
   http.end();
