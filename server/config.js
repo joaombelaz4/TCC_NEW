@@ -15,17 +15,6 @@ function required(name, fallback) {
   return value;
 }
 
-function optionalPositiveInteger(name) {
-  const value = process.env[name];
-  if (value === undefined || value === '') return null;
-
-  const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed) || parsed < 1) {
-    throw new Error(`Variável de ambiente inválida: ${name} deve ser um inteiro positivo.`);
-  }
-  return parsed;
-}
-
 const esp32DeviceKey = process.env.ESP32_DEVICE_KEY || null;
 if (esp32DeviceKey && Buffer.byteLength(esp32DeviceKey, 'utf8') < 32) {
   throw new Error('ESP32_DEVICE_KEY deve ter pelo menos 32 bytes; gere uma chave aleatória forte.');
@@ -45,6 +34,5 @@ export const config = {
   },
   esp32: {
     deviceKey: esp32DeviceKey,
-    poolId: optionalPositiveInteger('ESP32_POOL_ID'),
   },
 };

@@ -1,12 +1,19 @@
 import { useEffect, useState } from 'react';
-import { ApiError } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { usePools } from '../context/PoolContext';
 
+interface Esp32Assignment {
+  poolId: number | null;
+  assignedToOtherUser: boolean;
+}
+
 export default function Esp32WifiPanel() {
-  const { selectedPool, refresh } = usePools();
+  const { pools, selectedPool, refresh } = usePools();
   const [serverCheckedAt, setServerCheckedAt] = useState<Date | null>(null);
   const [error, setError] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const [assignment, setAssignment] = useState<Esp32Assignment | null>(null);
+  const [assigning, setAssigning] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -14,8 +21,12 @@ export default function Esp32WifiPanel() {
     async function sync() {
       if (active) setSyncing(true);
       try {
-        await refresh();
+        const [, currentAssignment] = await Promise.all([
+          refresh(),
+          api.get<Esp32Assignment>('/esp32/assignment'),
+        ]);
         if (active) {
+          setAssignment(currentAssignment);
           setServerCheckedAt(new Date());
           setError('');
         }
@@ -36,32 +47,65 @@ export default function Esp32WifiPanel() {
     };
   }, [refresh]);
 
-  const lastReadingLabel = selectedPool?.lastReadingAt
-    ? new Date(selectedPool.lastReadingAt).toLocaleString('pt-BR')
-    : 'Nenhuma leitura recebida';
+  async function assignSelectedPool() {
+    if (!selectedPool) return;
+    setAssigning(true);
+    setError('');
+    try {
+      const nextAssignment = await api.post<Esp32Assignment>('/esp32/assignment', {
+        poolId: selectedPool.id,
+      });
+      setAssignment(nextAssignment);
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'Não foi possível associar o ESP32 à piscina.');
+    } finally {
+      setAssigning(false);
+    }
+  }
+
+  const assignedPool = assignment?.poolId == null
+    ? null
+    : pools.find(pool => pool.id === assignment.poolId) ?? null;
+  const lastReadingLabel = assignedPool?.lastReadingAt
+    ? new Date(assignedPool.lastReadingAt).toLocaleString('pt-BR')
+    : null;
+  const alreadyAssignedToSelectedPool = assignment?.poolId === selectedPool?.id
+    && !assignment?.assignedToOtherUser;
 
   return (
     <section className="flex flex-col gap-4 p-4" style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8 }}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--foreground)' }}>
-            <span className="inline-block h-2 w-2 rounded-full" style={{ background: error ? '#ef4444' : selectedPool?.lastReadingAt ? '#22c55e' : 'var(--muted-foreground)' }} />
+            <span className="inline-block h-2 w-2 rounded-full" style={{ background: error ? '#ef4444' : assignedPool?.lastReadingAt ? '#22c55e' : 'var(--muted-foreground)' }} />
             Leituras recebidas do ESP32
           </div>
           <p className="mt-1 text-xs" style={{ color: error ? '#ef4444' : 'var(--muted-foreground)' }} aria-live="polite">
             {error || (syncing && !serverCheckedAt
               ? 'Conectando ao servidor…'
-              : selectedPool
-                ? selectedPool.lastReadingAt
-                  ? `Última leitura registrada: ${lastReadingLabel} · ${syncing ? 'consultando servidor…' : serverCheckedAt ? `servidor consultado às ${serverCheckedAt.toLocaleTimeString('pt-BR')}` : 'aguardando consulta ao servidor'}`
-                  : `Servidor ${syncing ? 'sendo consultado' : serverCheckedAt ? `consultado às ${serverCheckedAt.toLocaleTimeString('pt-BR')}` : 'aguardando consulta'}; nenhuma leitura de pH recebida ainda. Confira no Monitor Serial se o envio à API retorna HTTP 201.`
-                : 'Nenhuma piscina selecionada')}
+              : assignment === null
+                ? 'Consultando a piscina associada ao ESP32…'
+                : assignment.assignedToOtherUser
+                  ? 'O pHmetro está associado a uma piscina de outra conta.'
+                  : assignedPool
+                    ? `Destino do ESP32: ${assignedPool.name}. ${lastReadingLabel ? `Última leitura registrada: ${lastReadingLabel}.` : 'Ainda não há leituras registradas nesta piscina.'} ${syncing ? 'Consultando servidor…' : serverCheckedAt ? `Consultado às ${serverCheckedAt.toLocaleTimeString('pt-BR')}.` : ''}`
+                    : 'O ESP32 ainda não está associado a uma piscina.')}
           </p>
         </div>
         <div className="font-mono text-2xl font-semibold tabular-nums" style={{ color: 'var(--accent)' }} aria-live="polite">
-          {selectedPool?.pH == null ? '--' : selectedPool.pH.toFixed(2)} <span className="text-xs font-normal">pH</span>
+          {assignedPool?.pH == null ? '--' : assignedPool.pH.toFixed(2)} <span className="text-xs font-normal">pH</span>
         </div>
       </div>
+
+      <button
+        type="button"
+        onClick={assignSelectedPool}
+        disabled={!selectedPool || !assignment || assigning || alreadyAssignedToSelectedPool}
+        className="self-start rounded-md px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+        style={{ background: 'var(--accent)' }}
+      >
+        {assigning ? 'Associando…' : alreadyAssignedToSelectedPool ? 'pHmetro associado a esta piscina' : `Usar pHmetro nesta piscina${selectedPool ? `: ${selectedPool.name}` : ''}`}
+      </button>
 
       <details className="text-xs" style={{ color: 'var(--muted-foreground)' }}>
         <summary className="cursor-pointer font-medium" style={{ color: 'var(--accent)' }}>Configurar o Wi-Fi do ESP32</summary>

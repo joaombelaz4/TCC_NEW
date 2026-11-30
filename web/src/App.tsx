@@ -8,14 +8,16 @@ import Historico from './pages/Historico';
 import Graficos from './pages/Graficos';
 import Alertas from './pages/Alertas';
 import Configuracoes from './pages/Configuracoes';
+import AnalisesLaboratoriais from './pages/AnalisesLaboratoriais';
 import NewPoolModal from './components/NewPoolModal';
 
-type Page = 'dashboard' | 'historico' | 'graficos' | 'alertas' | 'configuracoes';
+type Page = 'dashboard' | 'historico' | 'graficos' | 'analises' | 'alertas' | 'configuracoes';
 
 const navItems: { id: Page; label: string; icon: ReactNode }[] = [
   { id: 'dashboard', label: 'Painel de controle', icon: <i className="fi fi-sr-home" aria-hidden="true" /> },
   { id: 'historico', label: 'Histórico', icon: <i className="fi fi-sr-calendar" aria-hidden="true" /> },
   { id: 'graficos', label: 'Gráficos', icon: <i className="fi fi-sr-chart-histogram"></i> },
+  { id: 'analises', label: 'Análises laboratoriais', icon: <i className="fi fi-sr-flask" aria-hidden="true" /> },
   { id: 'alertas', label: 'Alertas', icon: <i className="fi fi-sr-exclamation"></i> },
   { id: 'configuracoes', label: 'Configurações', icon: <i className="fi fi-sr-settings" aria-hidden="true" /> },
 ];
@@ -180,6 +182,7 @@ function AppShell() {
           )}
           {page === 'historico' && <Historico />}
           {page === 'graficos' && <Graficos />}
+          {page === 'analises' && <AnalisesLaboratoriais />}
           {page === 'alertas' && <Alertas />}
           {page === 'configuracoes' && <Configuracoes />}
         </main>

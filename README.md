@@ -57,10 +57,22 @@ npm --prefix web install
 
 ### 4. Atualizar um banco já existente
 
-Se o banco foi criado antes de a aplicação aceitar leituras sem cloro, aplique esta migração uma vez. Bancos novos já recebem o schema atualizado por `create-db.sql`.
+Se o banco foi criado antes de a aplicação aceitar leituras sem cloro, aplique esta migração uma vez:
 
 ```bash
 docker exec -i -e MYSQL_PWD="$(sed -n 's/^DB_PASSWORD=//p' .env)" aquamonitor-mysql mysql -uroot "$(sed -n 's/^DB_NAME=//p' .env)" < migrations/001-allow-ph-only-readings.sql
+```
+
+Todos os bancos existentes também precisam da migração que permite escolher a piscina do ESP32 pelo Dashboard. Bancos novos já recebem essa tabela por `create-db.sql`:
+
+```bash
+docker exec -i -e MYSQL_PWD="$(sed -n 's/^DB_PASSWORD=//p' .env)" aquamonitor-mysql mysql -uroot "$(sed -n 's/^DB_NAME=//p' .env)" < migrations/002-shared-esp32-pool-selection.sql
+```
+
+Para habilitar as análises laboratoriais em um banco existente, aplique também:
+
+```bash
+docker exec -i -e MYSQL_PWD="$(sed -n 's/^DB_PASSWORD=//p' .env)" aquamonitor-mysql mysql -uroot "$(sed -n 's/^DB_NAME=//p' .env)" < migrations/003-lab-analysis-module.sql
 ```
 
 ## Executar
@@ -97,15 +109,24 @@ Crie uma conta no formulário de cadastro e registre uma piscina. O banco não i
 
 ## Receber leituras do ESP32 pela API
 
-Para um ESP32 vinculado a uma única piscina, o backend aceita leituras em `POST /api/device/readings/ph`.
+O ESP32 compartilhado envia leituras para uma piscina ativa por vez, em `POST /api/device/readings/ph`.
 
-1. Obtenha o ID da piscina no banco com `SELECT id, name FROM pools;`.
-2. Gere uma chave aleatória no seu terminal com `openssl rand -hex 32`. Não compartilhe essa chave nem a coloque no repositório.
-3. Em GitHub → **Settings** → **Codespaces** → **Secrets**, crie os secrets `ESP32_DEVICE_KEY` (a chave gerada) e `ESP32_POOL_ID` (o ID numérico da piscina). Autorize o repositório atual a usar esses secrets e reinicie o Codespace para carregar os valores.
-4. Reinicie o backend. A rota exige a chave no header `X-Device-Key` e recebe um JSON como `{"ph":7.35}`.
-5. No firmware, use a URL encaminhada da porta do backend seguida por `/api/device/readings/ph`. A porta precisa estar acessível publicamente para a placa e a conexão deve usar HTTPS com verificação de certificado.
+1. Gere uma chave aleatória no seu terminal com `openssl rand -hex 32`. Configure-a como `ESP32_DEVICE_KEY` no ambiente do servidor e como `ESP32_DEVICE_KEY` em `arduino/secrets.h`. Não compartilhe essa chave nem a coloque no repositório.
+2. No Dashboard, selecione a piscina desejada e clique em **Usar pHmetro nesta piscina**. A troca é imediata e vale para todas as contas: a partir daí, as próximas leituras vão somente para essa piscina.
+3. No firmware, use a URL encaminhada da porta do backend seguida por `/api/device/readings/ph`. A porta precisa estar acessível publicamente para a placa e a conexão deve usar HTTPS com verificação de certificado.
+4. A rota exige a chave no header `X-Device-Key` e recebe um JSON como `{"ph":7.35}`. Se nenhuma piscina estiver selecionada no Dashboard, a API retorna HTTP 503 e não grava a leitura.
 
-Essa rota registra as leituras no mesmo histórico usado pelo site. O Dashboard consulta o servidor a cada 30 segundos para atualizar o painel; o cabo USB ainda é necessário para gravar um novo firmware, mas não para transmitir medições depois do upload.
+Essa rota registra as leituras no mesmo histórico usado pelo site. O Dashboard consulta o servidor a cada 30 segundos para atualizar o painel; o cabo USB ainda é necessário para gravar um novo firmware, mas não para transmitir medições depois do upload. Como há um único destino ativo compartilhado, a última conta que clicar em **Usar pHmetro nesta piscina** direciona as próximas leituras do aparelho. A variável antiga `ESP32_POOL_ID` não é mais usada e pode ser removida do `.env` ou dos secrets do Codespaces.
+
+## Análises laboratoriais
+
+A seção **Análises laboratoriais** permite criar análises independentes, identificar amostras, configurar intervalos automáticos de 1 segundo a 365 dias e solicitar execuções manuais. O backend executa o agendamento mesmo sem a página aberta. Resultados são classificados e persistidos no MySQL; histórico e gráficos consultam os registros salvos. A classificação aceita pH de 0 a 14 e os resultados inválidos são rejeitados.
+
+Uma execução automática ou manual fica pendente até a próxima leitura válida que o ESP32 enviar à API. Cada leitura conclui no máximo uma execução pendente; sem uma leitura nova, a execução expira como falha após 10 minutos. O intervalo automático é independente das execuções manuais.
+
+O firmware atual mede e transmite continuamente o pH da solução que está em contato com a sonda. Ele não identifica a amostra e não possui mecanismo para trocar frascos. Portanto, antes de solicitar uma execução, confirme que a sonda está na amostra indicada; a automação agenda e processa leituras, mas não movimenta fisicamente amostras. As execuções pendentes compartilham um único ESP32 e são serializadas entre contas.
+
+Para validar regras de classificação, intervalos e agendamento, execute `npm test`.
 
 ## Firmware Arduino
 
