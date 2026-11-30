@@ -50,7 +50,7 @@ export default function Login() {
             <Field label="Nome completo">
               <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="João da Silva" />
             </Field>
-          )}+
+          )}
           <Field label="E-mail">
             <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="seu@email.com" />
           </Field>
