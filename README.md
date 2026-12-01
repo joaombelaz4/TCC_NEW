@@ -111,10 +111,11 @@ Crie uma conta no formulário de cadastro e registre uma piscina. O banco não i
 
 O ESP32 compartilhado envia leituras para uma piscina ativa por vez, em `POST /api/device/readings/ph`.
 
-1. Gere uma chave aleatória no seu terminal com `openssl rand -hex 32`. Configure-a como `ESP32_DEVICE_KEY` no ambiente do servidor e como `ESP32_DEVICE_KEY` em `arduino/secrets.h`. Não compartilhe essa chave nem a coloque no repositório.
+1. Gere uma chave aleatória no seu terminal com `openssl rand -hex 32`. Configure o mesmo valor como `ESP32_DEVICE_KEY` no `.env` do servidor e em `arduino/secrets.local.h`. Crie o arquivo local copiando `arduino/secrets.example.h` para `arduino/secrets.local.h` e substitua o texto de exemplo pela chave. Esse arquivo local é ignorado pelo Git; não compartilhe nem versione a chave.
 2. No Dashboard, selecione a piscina desejada e clique em **Usar pHmetro nesta piscina**. A troca é imediata e vale para todas as contas: a partir daí, as próximas leituras vão somente para essa piscina.
-3. No firmware, use a URL encaminhada da porta do backend seguida por `/api/device/readings/ph`. A porta precisa estar acessível publicamente para a placa e a conexão deve usar HTTPS com verificação de certificado.
-4. A rota exige a chave no header `X-Device-Key` e recebe um JSON como `{"ph":7.35}`. Se nenhuma piscina estiver selecionada no Dashboard, a API retorna HTTP 503 e não grava a leitura.
+3. No Codespaces, a porta 3000 precisa estar com visibilidade **Public** para que o ESP32 consiga alcançá-la; uma porta **Private** exige autenticação do GitHub, que o dispositivo não consegue fazer. Altere a visibilidade na aba **Ports** somente depois de trocar a chave. Uma porta pública torna o site e a API acessíveis pela internet; as rotas da aplicação continuam exigindo autenticação e a rota do dispositivo exige a chave.
+4. No firmware, use a URL encaminhada da porta do backend seguida por `/api/device/readings/ph`. A conexão deve usar HTTPS com verificação de certificado.
+5. A rota exige a chave no header `X-Device-Key` e recebe um JSON como `{"ph":7.35}`. Se nenhuma piscina estiver selecionada no Dashboard, a API retorna HTTP 503 e não grava a leitura.
 
 Essa rota registra as leituras no mesmo histórico usado pelo site. O Dashboard consulta o servidor a cada 30 segundos para atualizar o painel; o cabo USB ainda é necessário para gravar um novo firmware, mas não para transmitir medições depois do upload. Como há um único destino ativo compartilhado, a última conta que clicar em **Usar pHmetro nesta piscina** direciona as próximas leituras do aparelho. A variável antiga `ESP32_POOL_ID` não é mais usada e pode ser removida do `.env` ou dos secrets do Codespaces.
 

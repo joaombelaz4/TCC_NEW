@@ -8,7 +8,7 @@
 #include <ArduinoJson.h>
 
 #include <WiFiClientSecure.h>
-#include "secrets.h"
+#include "secrets.local.h"
 #include <time.h>
 
 // --- CONFIGURAÇÕES DE ENVIO ---

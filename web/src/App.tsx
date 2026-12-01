@@ -17,7 +17,7 @@ const navItems: { id: Page; label: string; icon: ReactNode }[] = [
   { id: 'dashboard', label: 'Painel de controle', icon: <i className="fi fi-sr-home" aria-hidden="true" /> },
   { id: 'historico', label: 'Histórico', icon: <i className="fi fi-sr-calendar" aria-hidden="true" /> },
   { id: 'graficos', label: 'Gráficos', icon: <i className="fi fi-sr-chart-histogram"></i> },
-  { id: 'analises', label: 'Análises laboratoriais', icon: <i className="fi fi-sr-flask" aria-hidden="true" /> },
+  { id: 'analises', label: 'Análises laboratoriais', icon: <i class="fi fi-ss-edit"></i> },
   { id: 'alertas', label: 'Alertas', icon: <i className="fi fi-sr-exclamation"></i> },
   { id: 'configuracoes', label: 'Configurações', icon: <i className="fi fi-sr-settings" aria-hidden="true" /> },
 ];
