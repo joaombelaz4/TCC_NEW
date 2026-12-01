@@ -15,6 +15,11 @@ function required(name, fallback) {
   return value;
 }
 
+const esp32DeviceKey = process.env.ESP32_DEVICE_KEY || null;
+if (esp32DeviceKey && Buffer.byteLength(esp32DeviceKey, 'utf8') < 32) {
+  throw new Error('ESP32_DEVICE_KEY deve ter pelo menos 32 bytes; gere uma chave aleatória forte.');
+}
+
 export const config = {
   port: Number(process.env.PORT || 3000),
   db: {
@@ -26,5 +31,8 @@ export const config = {
   jwt: {
     secret: required('JWT_SECRET'),
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  },
+  esp32: {
+    deviceKey: esp32DeviceKey,
   },
 };

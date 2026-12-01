@@ -7,9 +7,12 @@
  * Mantidas sem dependências externas (nível adequado a um TCC).
  */
 
+import { labIntervalSeconds } from '../shared/lab-interval.js';
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SIZE_DIMENSIONS_RE = /^(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)(?:\s*x\s*(\d+(?:[.,]\d+)?))?\s*m(?:etros?)?$/i;
 const SIZE_VOLUME_RE = /^~?\s*([\d.,]+)\s*(?:l|litros?)$/i;
+const LAB_INTERVAL_UNITS = new Set(['seconds', 'minutes', 'hours', 'days']);
 
 function isBlank(value) {
   return typeof value !== 'string' || value.trim().length === 0;
@@ -139,5 +142,33 @@ export function validatePhReading(body) {
   if (typeof ph !== 'number' || !Number.isFinite(ph)) errors.push('pH é obrigatório e deve ser numérico.');
   else if (ph < 0 || ph > 14) errors.push('pH deve estar entre 0 e 14.');
 
+  return errors;
+}
+
+export function validateLabAnalysis(body) {
+  const errors = [];
+  const { name, sampleIdentifier, intervalValue, intervalUnit, autoEnabled } = body ?? {};
+
+  if (isBlank(name)) errors.push('Nome da análise é obrigatório.');
+  else if (name.trim().length > 100) errors.push('Nome da análise deve ter no máximo 100 caracteres.');
+
+  if (isBlank(sampleIdentifier)) errors.push('Identificação da amostra é obrigatória.');
+  else if (sampleIdentifier.trim().length > 100) errors.push('Identificação da amostra deve ter no máximo 100 caracteres.');
+
+  if (!Number.isSafeInteger(intervalValue) || intervalValue < 1) {
+    errors.push('O intervalo deve ser um número inteiro positivo.');
+  }
+  if (!LAB_INTERVAL_UNITS.has(intervalUnit)) {
+    errors.push('Unidade de intervalo inválida.');
+  } else if (Number.isSafeInteger(intervalValue) && intervalValue > 0) {
+    try {
+      labIntervalSeconds(intervalValue, intervalUnit);
+    } catch (error) {
+      if (error instanceof RangeError) errors.push(error.message);
+      else throw error;
+    }
+  }
+
+  if (typeof autoEnabled !== 'boolean') errors.push('Informe se o agendamento automático está ativo.');
   return errors;
 }

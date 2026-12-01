@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  ReferenceLine, ReferenceArea, BarChart, Bar,
+  ReferenceLine, ReferenceArea, BarChart, Bar, Cell,
 } from 'recharts';
 import EmptyState from '../components/EmptyState';
 import { usePools } from '../context/PoolContext';
 import { api } from '../lib/api';
 import type { Reading } from '../lib/types';
+import { getPhColor } from '../lib/phColor';
 
 function CustomTooltip({ active, payload, label }: { active?: boolean; payload?: { value: number }[]; label?: string }) {
   if (!active || !payload?.length) return null;
   const ph = payload[0].value;
-  const color = ph < 7.2 ? '#ef4444' : ph > 7.6 ? '#f59e0b' : 'var(--accent)';
+  const color = getPhColor(ph);
   return (
     <div style={{ background: 'var(--card)', border: '1px solid rgba(6,182,212,0.25)', borderRadius: 8, padding: '10px 14px', fontFamily: "'JetBrains Mono', monospace", fontSize: 12, color: 'var(--card-foreground)' }}>
       <div style={{ color: 'var(--muted-foreground)', marginBottom: 4 }}>{label}</div>
@@ -40,14 +41,14 @@ export default function Graficos() {
   }, [selectedPool?.id]);
 
   if (!selectedPool) {
-    return <div className="p-6"><EmptyState title="Nenhuma piscina selecionada." /></div>;
+    return <div className="p-4 sm:p-6"><EmptyState title="Nenhuma piscina selecionada." /></div>;
   }
 
   if (loading) return null;
 
   if (readings.length === 0) {
     return (
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         <div className="rounded-xl" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
           <EmptyState
             title="Ainda não há medições suficientes para gerar gráficos."
@@ -70,20 +71,21 @@ export default function Graficos() {
   ];
 
   const avg = allData.reduce((s, d) => s + d.ph, 0) / allData.length;
+  const latestPh = allData.at(-1)?.ph ?? avg;
   const stats = [
-    { label: 'Mínimo', value: Math.min(...allData.map(d => d.ph)).toFixed(2), color: '#ef4444' },
-    { label: 'Máximo', value: Math.max(...allData.map(d => d.ph)).toFixed(2), color: '#f59e0b' },
-    { label: 'Média', value: avg.toFixed(2), color: 'var(--accent)' },
-    { label: 'Desvio padrão', value: Math.sqrt(allData.reduce((s, d) => s + (d.ph - avg) ** 2, 0) / allData.length).toFixed(3), color: 'var(--primary)' },
+    { label: 'Mínimo', value: Math.min(...allData.map(d => d.ph)).toFixed(2), color: getPhColor(Math.min(...allData.map(d => d.ph))) },
+    { label: 'Máximo', value: Math.max(...allData.map(d => d.ph)).toFixed(2), color: getPhColor(Math.max(...allData.map(d => d.ph))) },
+    { label: 'Média', value: avg.toFixed(2), color: getPhColor(avg) },
+    { label: 'Última leitura', value: latestPh.toFixed(2), color: getPhColor(latestPh) },
   ];
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex gap-1 p-1 rounded-lg" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+        <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg p-1" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
           {views.map(v => (
             <button key={v.id} onClick={() => setView(v.id)}
-              className="px-4 py-2 rounded-md text-sm font-medium transition-all"
+              className="flex-shrink-0 rounded-md px-3 py-2 text-sm font-medium transition-all sm:px-4"
               style={{ background: view === v.id ? 'rgba(6,182,212,0.15)' : 'transparent', color: view === v.id ? 'var(--accent)' : 'var(--muted-foreground)', border: view === v.id ? '1px solid rgba(6,182,212,0.3)' : '1px solid transparent' }}>
               {v.label}
             </button>
@@ -94,7 +96,7 @@ export default function Graficos() {
         </span>
       </div>
 
-      <div className="rounded-xl p-6" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+      <div className="rounded-xl p-4 sm:p-6" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
         <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
           <div>
             <h2 className="text-sm font-semibold" style={{ color: 'var(--foreground)' }}>
@@ -105,12 +107,10 @@ export default function Graficos() {
             </p>
           </div>
           {view === 'linha' && (
-            <div className="flex gap-4">
-              {[{ color: '#ef4444', label: 'pH < 7.2' }, { color: 'var(--accent)', label: 'Ideal' }, { color: '#f59e0b', label: 'pH > 7.6' }].map(({ color, label }) => (
-                <div key={label} className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--muted-foreground)' }}>
-                  <div className="w-3 h-0.5 rounded" style={{ background: color }} />{label}
-                </div>
-              ))}
+            <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--muted-foreground)' }}>
+              <span>Ácido</span>
+              <div className="w-24 h-1.5 rounded" style={{ background: 'linear-gradient(90deg, #ef4444, #f97316, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6)' }} />
+              <span>Base</span>
             </div>
           )}
         </div>
@@ -128,14 +128,23 @@ export default function Graficos() {
               <Line
                 type="monotone"
                 dataKey="ph"
-                stroke="var(--primary)"
+                stroke={getPhColor(latestPh)}
                 strokeWidth={2.5}
                 dot={props => {
                   const { cx, cy, payload } = props;
-                  const color = payload.ph < 7.2 ? '#ef4444' : payload.ph > 7.6 ? '#f59e0b' : 'var(--accent)';
+                  const color = getPhColor(payload.ph);
                   return <circle key={`dot-${cx}-${cy}`} cx={cx} cy={cy} r={4} fill={color} stroke="var(--background)" strokeWidth={1.5} />;
                 }}
-                activeDot={{ r: 6, fill: 'var(--primary)' }}
+                activeDot={props => (
+                  <circle
+                    cx={props.cx}
+                    cy={props.cy}
+                    r={6}
+                    fill={getPhColor(props.payload.ph)}
+                    stroke="var(--background)"
+                    strokeWidth={1.5}
+                  />
+                )}
               />
             </LineChart>
           </ResponsiveContainer>
@@ -150,7 +159,11 @@ export default function Graficos() {
                 contentStyle={{ background: 'var(--card)', border: '1px solid rgba(6,182,212,0.25)', borderRadius: 8, fontFamily: "'JetBrains Mono', monospace", fontSize: 12, color: 'var(--card-foreground)' }}
               />
               <ReferenceLine y={0} stroke="rgba(34,211,238,0.4)" />
-              <Bar dataKey="deviation" radius={[3, 3, 0, 0]} fill="var(--primary)" />
+              <Bar dataKey="deviation" radius={[3, 3, 0, 0]}>
+                {deviationData.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={getPhColor(entry.ph)} />
+                ))}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         )}
