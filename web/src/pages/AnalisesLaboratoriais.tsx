@@ -15,12 +15,8 @@ const units: { value: LabIntervalUnit; label: string }[] = [
   { value: 'days', label: 'Dias' },
 ];
 
-const maxIntervalValues: Record<LabIntervalUnit, number> = {
-  seconds: 31536000,
-  minutes: 525600,
-  hours: 8760,
-  days: 365,
-};
+const DEFAULT_INTERVAL_VALUE = 30;
+const DEFAULT_INTERVAL_UNIT: LabIntervalUnit = 'minutes';
 
 const classificationFilters: { value: LabClassification | 'all'; label: string }[] = [
   { value: 'all', label: 'Todas' },
@@ -96,14 +92,10 @@ export default function AnalisesLaboratoriais() {
 
   const [newName, setNewName] = useState('Análise 1');
   const [newSample, setNewSample] = useState('');
-  const [newInterval, setNewInterval] = useState('30');
-  const [newUnit, setNewUnit] = useState<LabIntervalUnit>('minutes');
   const [newAutomatic, setNewAutomatic] = useState(false);
 
   const [editName, setEditName] = useState('');
   const [editSample, setEditSample] = useState('');
-  const [editInterval, setEditInterval] = useState('');
-  const [editUnit, setEditUnit] = useState<LabIntervalUnit>('minutes');
   const [editAutomatic, setEditAutomatic] = useState(false);
 
   const selectedAnalysis = analyses.find(analysis => analysis.id === selectedId) ?? null;
@@ -182,8 +174,6 @@ export default function AnalisesLaboratoriais() {
     if (!selectedAnalysis) return;
     setEditName(selectedAnalysis.name);
     setEditSample(selectedAnalysis.sampleIdentifier);
-    setEditInterval(String(selectedAnalysis.intervalValue));
-    setEditUnit(selectedAnalysis.intervalUnit);
     setEditAutomatic(selectedAnalysis.autoEnabled);
   }, [selectedAnalysis?.id]);
 
@@ -196,8 +186,8 @@ export default function AnalisesLaboratoriais() {
       const created = await api.post<{ id: number }>('/lab-analyses', {
         name: newName,
         sampleIdentifier: newSample,
-        intervalValue: Number(newInterval),
-        intervalUnit: newUnit,
+        intervalValue: DEFAULT_INTERVAL_VALUE,
+        intervalUnit: DEFAULT_INTERVAL_UNIT,
         autoEnabled: newAutomatic,
       });
       setSelectedId(created.id);
@@ -222,8 +212,8 @@ export default function AnalisesLaboratoriais() {
       await api.put(`/lab-analyses/${selectedAnalysis.id}`, {
         name: editName,
         sampleIdentifier: editSample,
-        intervalValue: Number(editInterval),
-        intervalUnit: editUnit,
+        intervalValue: selectedAnalysis.intervalValue,
+        intervalUnit: selectedAnalysis.intervalUnit,
         autoEnabled: editAutomatic,
       });
       setNotice('Configuração da análise salva.');
@@ -279,18 +269,6 @@ export default function AnalisesLaboratoriais() {
               Identificação da amostra
               <input required maxLength={100} value={newSample} onChange={event => setNewSample(event.target.value)} placeholder="Ex.: Amostra A" className={`${fieldClass} mt-1`} style={fieldStyle} />
             </label>
-            <div className="grid grid-cols-[1fr_1.2fr] gap-2">
-              <label className="block text-xs" style={{ color: 'var(--muted-foreground)' }}>
-                Tempo entre análises
-                <input required type="number" min="1" max={maxIntervalValues[newUnit]} step="1" value={newInterval} onChange={event => setNewInterval(event.target.value)} className={`${fieldClass} mt-1`} style={fieldStyle} />
-              </label>
-              <label className="block text-xs" style={{ color: 'var(--muted-foreground)' }}>
-                Unidade
-                <select value={newUnit} onChange={event => setNewUnit(event.target.value as LabIntervalUnit)} className={`${fieldClass} mt-1`} style={fieldStyle}>
-                  {units.map(unit => <option key={unit.value} value={unit.value}>{unit.label}</option>)}
-                </select>
-              </label>
-            </div>
             <label className="flex items-center gap-2 text-sm" style={{ color: 'var(--foreground)' }}>
               <input type="checkbox" checked={newAutomatic} onChange={event => setNewAutomatic(event.target.checked)} />
               Agendamento automático ativo
@@ -385,7 +363,7 @@ export default function AnalisesLaboratoriais() {
               </div>
 
               <details>
-                <summary className="cursor-pointer text-sm font-medium" style={{ color: 'var(--accent)' }}>Configurar análise e intervalo</summary>
+                <summary className="cursor-pointer text-sm font-medium" style={{ color: 'var(--accent)' }}>Configurar análise</summary>
                 <form onSubmit={saveAnalysis} className="mt-3 grid gap-3 sm:grid-cols-2">
                   <label className="text-xs" style={{ color: 'var(--muted-foreground)' }}>
                     Nome
@@ -394,16 +372,6 @@ export default function AnalisesLaboratoriais() {
                   <label className="text-xs" style={{ color: 'var(--muted-foreground)' }}>
                     Identificação da amostra
                     <input required maxLength={100} value={editSample} onChange={event => setEditSample(event.target.value)} className={`${fieldClass} mt-1`} style={fieldStyle} />
-                  </label>
-                  <label className="text-xs" style={{ color: 'var(--muted-foreground)' }}>
-                    Intervalo
-                    <input required type="number" min="1" max={maxIntervalValues[editUnit]} step="1" value={editInterval} onChange={event => setEditInterval(event.target.value)} className={`${fieldClass} mt-1`} style={fieldStyle} />
-                  </label>
-                  <label className="text-xs" style={{ color: 'var(--muted-foreground)' }}>
-                    Unidade
-                    <select value={editUnit} onChange={event => setEditUnit(event.target.value as LabIntervalUnit)} className={`${fieldClass} mt-1`} style={fieldStyle}>
-                      {units.map(unit => <option key={unit.value} value={unit.value}>{unit.label}</option>)}
-                    </select>
                   </label>
                   <label className="flex items-center gap-2 text-sm sm:col-span-2" style={{ color: 'var(--foreground)' }}>
                     <input type="checkbox" checked={editAutomatic} onChange={event => setEditAutomatic(event.target.checked)} />
