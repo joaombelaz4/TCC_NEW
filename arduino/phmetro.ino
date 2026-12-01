@@ -15,7 +15,7 @@
 const String googleScriptURL = "https://script.google.com/macros/s/AKfycbxD026GRuwsrpp4ZtVupe28RtveiGlBh_EIm5JTVj0ZVDQr7-PpcuFOE49jmAYInrWP/exec";
 const String boardID = "ESP32_pH_01"; // Identificação única da sua placa
 
-const char* apiURL = "https://sturdy-capybara-pjwxrgvp75j7fr4r-3000.app.github.dev/api/device/readings/ph";
+const char* apiURL = "https://scaling-meme-v6r9x57gj46xfw6x7-3000.app.github.dev/api/device/readings/ph";
 bool enviarLeituraAPI(float ph);
 
 Preferences wifiPreferences;
